@@ -2,8 +2,9 @@
 
 Last updated 2026-12-26. Version 0.2.3.
 
-The user installed DriverFlow on this PC on 2026-12-25 and has updated five real driver packages with it, four of them from
-Microsoft's Update Catalog. Three others failed to download with 0.2.2, see below. A session cancelled before installing also ran for real. **Restoring a backup, failed installs,
+The user installed DriverFlow on this PC on 2026-12-25 and has updated 27 real driver packages with it, 26 of them from
+Microsoft's Update Catalog, among them Wi-Fi, Ethernet, Bluetooth and Realtek audio. Windows confirmed every new version and
+reported no device problems. Four of the last 22 were waiting for a restart when this was written. A session cancelled before installing also ran for real. **Restoring a backup, failed installs,
 and uninstalling have not run for real yet.**
 
 ## State of each milestone
@@ -13,7 +14,7 @@ and uninstalling have not run for real yet.**
 | Device list and problem codes | Done | Real device list on this PC, tests |
 | Windows Update search | Done | Interface check against this PC's `wuapi.dll`, tests with invented offers. Real scans by the user on 2026-12-25: 260 devices, 1 recommended package, matched to its device. |
 | Microsoft Update Catalog comparison | Done | Tests with invented pages, and run against the real catalog with this PC's devices, see below |
-| Installing from the catalog | Done | Tests with stand-ins. Two real packages installed by the user on 2026-12-26: camera 5.1.36.15 and DTS component 1.16.6.0. Windows shows both versions in use, no problem codes, and an empty download folder. |
+| Installing from the catalog | Done | Tests with stand-ins. 26 real packages installed by the user on 2026-12-26, 19 of them in one session. Each device uses the new version and none has a problem code. |
 | Older drivers and maker links | Done | Tests, and the rule was run on this PC's real devices: 11 entries |
 | Download sizes: per row, sorted, total | Done | Tests and screens. Windows Update gives an upper limit, the catalog the real size |
 | Selection: row, selected, all | Done | Tests from each button to the identities sent |
@@ -23,7 +24,7 @@ and uninstalling have not run for real yet.**
 | Interface | Done | Real window off screen: every page, light and dark, 100%, 125%, 150% |
 | History, settings, report | Done | Tests with temporary files |
 | Release folder and portable ZIP | Built | Both were started and measured on this PC |
-| Installer | Built | 0.2.3 compiled with Inno Setup 6.7.4. The user installed 0.1.0 (504 files, all owned by administrators), then 0.2.0, 0.2.1 and 0.2.2 over it. **Uninstalling has never run.** |
+| Installer | Built | 0.2.3 compiled with Inno Setup 6.7.4. The user installed 0.1.0 (504 files, all owned by administrators), then 0.2.0 to 0.2.3 over it. **Uninstalling has never run.** |
 | Code signing | Guide only | Nothing is signed |
 
 ## Microsoft Update Catalog
@@ -183,7 +184,7 @@ The time of an online search has not been measured.
 
 ## Next steps
 
-1. Update the three Intel packages that failed (Management Engine Interface, its WMI provider, Optane component) with 0.2.3.
+1. Restart, scan again, and check that Wi-Fi, Bluetooth, sound and camera work and that no package is offered twice.
 2. Confirm add-on packages after an install by reading `DEVPKEY_Device_ExtendedConfigurationIds`.
 3. Work through the rest of `docs/VM-TEST-PLAN.md` in a disposable VM, above all restore, cancel, restart and uninstall.
 4. Choose a license and sign the files before giving DriverFlow to other people.
