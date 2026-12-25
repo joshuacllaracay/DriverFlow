@@ -1,0 +1,9 @@
+.dotnet/
+.nuget/
+.tools/
+bin/
+obj/
+.vs/
+*.user
+artifacts/
+TestResults/

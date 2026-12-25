@@ -1,0 +1,23 @@
+<Page x:Class="DriverFlow.App.Views.SystemPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:vm="clr-namespace:DriverFlow.App.ViewModels">
+    <Grid>
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="924" />
+    </Grid.ColumnDefinitions>
+    <StackPanel Margin="32,24">
+        <TextBlock Style="{StaticResource PageTitle}" Text="System information" />
+        <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
+            <ItemsControl ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource DetailLine}" Focusable="False" />
+        </Border>
+        <WrapPanel Margin="0,16,0,0">
+            <ui:Button Content="Save a report" Command="{Binding ExportCommand}" Margin="0,0,8,8" />
+            <ui:Button Content="{Binding SupportText}" Command="{Binding OpenSupportCommand}" Margin="0,0,8,8" Visibility="{Binding HasSupport, Converter={StaticResource Visible}}" />
+        </WrapPanel>
+        <TextBlock Style="{StaticResource Secondary}" Text="The report leaves out hardware IDs, serial numbers, the computer name, your account name, and device names that people choose themselves, such as phones and headsets. It is saved where you choose and sent nowhere." />
+        <TextBlock Style="{StaticResource Body}" Margin="0,12,0,0" Text="{Binding Activity}" Visibility="{Binding Activity, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+    </Grid>
+</Page>

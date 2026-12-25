@@ -1,0 +1,20 @@
+<Page x:Class="DriverFlow.App.Views.AboutPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:vm="clr-namespace:DriverFlow.App.ViewModels">
+    <Grid>
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="784" />
+    </Grid.ColumnDefinitions>
+    <StackPanel Margin="32,24">
+        <TextBlock Style="{StaticResource PageTitle}" Text="DriverFlow" />
+        <TextBlock Style="{StaticResource Secondary}" Margin="0,4,0,0" Text="{Binding Version, Mode=OneWay}" />
+        <TextBlock Style="{StaticResource Body}" Margin="0,16,0,0" Text="DriverFlow is free. It has no account, ads, tracking or paid features." />
+        <TextBlock Style="{StaticResource Body}" Margin="0,8,0,0" Text="Drivers come only from the update service Windows is set up to use, and Windows checks every signature. Firmware and BIOS updates are left to Windows Update and your PC maker." />
+        <TextBlock Style="{StaticResource Body}" Margin="0,8,0,0" Text="A driver missing here may still exist on the manufacturer's site." />
+        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,24,0,8" Text="Open-source components" />
+        <ItemsControl ItemsSource="{Binding Components}" ItemTemplate="{StaticResource DetailLine}" Focusable="False" />
+    </StackPanel>
+    </Grid>
+</Page>

@@ -1,0 +1,60 @@
+<Page x:Class="DriverFlow.App.Views.SettingsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:vm="clr-namespace:DriverFlow.App.ViewModels">
+    <Page.Resources>
+        <Style TargetType="ui:ToggleSwitch" BasedOn="{StaticResource {x:Type ui:ToggleSwitch}}">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+    </Page.Resources>
+    <Grid>
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="924" />
+    </Grid.ColumnDefinitions>
+    <StackPanel Margin="32,24">
+        <TextBlock Style="{StaticResource PageTitle}" Text="Settings" />
+        <TextBlock Style="{StaticResource Body}" Margin="0,8,0,0" Text="{Binding Problem}" Visibility="{Binding Problem, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Assertive" />
+
+        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,20,0,8" Text="Appearance" />
+        <ComboBox Width="200" HorizontalAlignment="Left" AutomationProperties.Name="Theme" SelectedValuePath="Tag" SelectedValue="{Binding Theme}" xmlns:s="clr-namespace:DriverFlow.Core.Storage;assembly=DriverFlow.Core">
+            <ComboBoxItem Content="Same as Windows" Tag="{x:Static s:AppTheme.System}" />
+            <ComboBoxItem Content="Light" Tag="{x:Static s:AppTheme.Light}" />
+            <ComboBoxItem Content="Dark" Tag="{x:Static s:AppTheme.Dark}" />
+        </ComboBox>
+
+        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,24,0,8" Text="Scanning" />
+        <ui:ToggleSwitch IsChecked="{Binding SearchCatalog}" Content="Also look for newer drivers in Microsoft's Update Catalog" ToolTip="Sends the model IDs of your devices to Microsoft's catalog website. No serial numbers and no names." />
+        <ui:ToggleSwitch IsChecked="{Binding ScanAtLaunch}" Content="Scan when DriverFlow opens" />
+        <ui:ToggleSwitch IsChecked="{Binding WeeklyScan}" Content="Open DriverFlow and scan every Sunday at 10:00" ToolTip="Adds a task to Windows Task Scheduler for your account. It never installs anything." />
+        <ui:ToggleSwitch IsChecked="{Binding NotifyWhenDone}" Content="Flash the taskbar button when work finishes in the background" />
+
+        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,16,0,8" Text="Before installing" />
+        <ui:ToggleSwitch IsChecked="{Binding CreateRestorePoint}" Content="Suggest creating a restore point" />
+        <ui:ToggleSwitch IsChecked="{Binding BackUpBeforeInstall}" Content="Suggest backing up current drivers" />
+
+        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,16,0,8" Text="Backup location" />
+        <DockPanel>
+            <ui:Button DockPanel.Dock="Right" Content="Open folder" Command="{Binding OpenBackupFolderCommand}" Margin="12,0,0,0" />
+            <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding BackupFolder, Mode=OneWay}" />
+        </DockPanel>
+        <TextBlock Style="{StaticResource Secondary}" Margin="0,4,0,0" Text="This folder is fixed so that other programs cannot change a backup. Use Copy to on the backup page to keep a copy elsewhere." />
+
+        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,24,0,8" Text="Ignored packages" />
+        <TextBlock Style="{StaticResource Secondary}" Text="Nothing is ignored." Visibility="{Binding HasIgnored, Converter={StaticResource HiddenWhenTrue}}" />
+        <ItemsControl ItemsSource="{Binding Ignored}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:IgnoredRow}">
+                    <DockPanel Margin="0,0,0,10">
+                        <ui:Button DockPanel.Dock="Right" Content="Stop ignoring" Margin="12,0,0,0" Command="{Binding DataContext.RestoreIgnoredCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Body}" Text="{Binding Title, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource Secondary}" Text="{Binding Since, Mode=OneWay}" />
+                        </StackPanel>
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+    </Grid>
+</Page>

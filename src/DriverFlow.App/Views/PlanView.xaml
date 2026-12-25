@@ -1,0 +1,32 @@
+<UserControl x:Class="DriverFlow.App.Views.PlanView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <StackPanel MinWidth="440">
+        <TextBlock Style="{StaticResource Body}" Text="{Binding Intro}" />
+        <ItemsControl Margin="0,12,0,0" ItemsSource="{Binding Items}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource Panel}" Padding="12,10" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="{Binding Title}" />
+                            <TextBlock Style="{StaticResource Secondary}" Text="{Binding Targets}" />
+                            <TextBlock Style="{StaticResource Secondary}" Text="{Binding Facts}" />
+                            <TextBlock Style="{StaticResource Secondary}" FontWeight="SemiBold" Text="{Binding Hidden}" Visibility="{Binding Hidden, Converter={StaticResource HasText}}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Expander Header="{Binding LeftOutHeader}" Margin="0,4,0,0" Visibility="{Binding HasLeftOut, Converter={StaticResource Visible}}">
+            <TextBlock Style="{StaticResource Secondary}" Text="{Binding LeftOut}" />
+        </Expander>
+        <TextBlock Style="{StaticResource Body}" Margin="0,4,0,0" Text="{Binding CatalogNote}" Visibility="{Binding CatalogNote, Converter={StaticResource HasText}}" />
+        <StackPanel Margin="0,12,0,0" Visibility="{Binding CanProceed, Converter={StaticResource Visible}}">
+            <CheckBox x:Name="RestorePoint" Content="Create a restore point first" />
+            <CheckBox x:Name="BackUp" Content="Back up the drivers these devices use now" />
+            <TextBlock Style="{StaticResource Secondary}" Margin="0,8,0,0"
+                       Text="Windows will ask for administrator approval. DriverFlow then checks every package again and shows the final list before anything changes." />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22000.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\DriverFlow.App\Assets\DriverFlow.ico</ApplicationIcon>
+    <!-- This text is what the UAC prompt shows. -->
+    <Description>DriverFlow driver installer</Description>
+    <!-- An elevated process must not load assemblies named by a user environment variable. -->
+    <StartupHookSupport>false</StartupHookSupport>
+    <!-- Nor may a user variable such as DOTNET_ROOT choose its .NET runtime. Published copies use only the protected folder. -->
+    <AppHostRelativeDotNet>runtime</AppHostRelativeDotNet>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DriverFlow.Core\DriverFlow.Core.csproj" />
+    <ProjectReference Include="..\DriverFlow.Windows\DriverFlow.Windows.csproj" />
+    <InternalsVisibleTo Include="DriverFlow.Helper.Tests" />
+  </ItemGroup>
+</Project>

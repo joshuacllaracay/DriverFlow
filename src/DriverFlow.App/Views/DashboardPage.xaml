@@ -1,0 +1,60 @@
+<Page x:Class="DriverFlow.App.Views.DashboardPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:vm="clr-namespace:DriverFlow.App.ViewModels">
+    <Grid>
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="924" />
+    </Grid.ColumnDefinitions>
+    <StackPanel Margin="32,24">
+        <TextBlock Style="{StaticResource PageTitle}" Text="{Binding Headline}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Style="{StaticResource Body}" Margin="0,8,0,0" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />
+
+        <!-- WPF keeps animating a hidden bar, which costs CPU time, so the animation follows the scan. -->
+        <ProgressBar Margin="0,20,0,0" IsIndeterminate="{Binding IsScanning}" Visibility="{Binding IsScanning, Converter={StaticResource Visible}}" AutomationProperties.Name="Scan in progress" />
+
+        <WrapPanel Margin="0,20,0,0">
+            <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Search24}" Content="Scan now" Command="{Binding ScanCommand}" Padding="20,10" Margin="0,0,8,8" FontSize="15"
+                       Visibility="{Binding IsScanning, Converter={StaticResource HiddenWhenTrue}}" />
+            <ui:Button Content="Check devices only" Command="{Binding CheckDevicesCommand}" Padding="16,10" Margin="0,0,8,8"
+                       ToolTip="Lists devices without using the internet" Visibility="{Binding IsScanning, Converter={StaticResource HiddenWhenTrue}}" />
+            <ui:Button Content="Cancel scan" Command="{Binding CancelCommand}" Padding="16,10" Margin="0,0,8,8" Visibility="{Binding IsScanning, Converter={StaticResource Visible}}" />
+            <ui:Button Content="View results" Command="{Binding ViewResultsCommand}" Padding="16,10" Margin="0,0,8,8" Visibility="{Binding HasResults, Converter={StaticResource Visible}}" />
+            <ui:Button Content="View older drivers" Command="{Binding ViewOlderCommand}" Padding="16,10" Margin="0,0,8,8" Visibility="{Binding HasOlder, Converter={StaticResource Visible}}" />
+        </WrapPanel>
+        <TextBlock Style="{StaticResource Secondary}" Margin="0,4,0,0" Text="{Binding LastScan}" />
+
+        <ui:InfoBar Margin="0,20,0,0" Title="{Binding NoticeTitle}" Message="{Binding NoticeMessage}" IsOpen="{Binding HasNotice}" IsClosable="False" Severity="Informational" />
+
+        <Border Style="{StaticResource Panel}" Margin="0,24,0,0" Visibility="{Binding HasResults, Converter={StaticResource Visible}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Secondary}" Text="Updates found" />
+                    <TextBlock Style="{StaticResource PageTitle}" AutomationProperties.HeadingLevel="None" Text="{Binding UpdateCount}" />
+                    <TextBlock Style="{StaticResource Secondary}" Text="{Binding UpdateNote}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Style="{StaticResource Secondary}" Text="Up to date" />
+                    <TextBlock Style="{StaticResource PageTitle}" AutomationProperties.HeadingLevel="None" Text="{Binding UpToDateCount}" />
+                    <TextBlock Style="{StaticResource Secondary}" Text="{Binding DeviceNote}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource Secondary}" Text="Older drivers" />
+                    <TextBlock Style="{StaticResource PageTitle}" AutomationProperties.HeadingLevel="None" Text="{Binding OlderCount}" />
+                </StackPanel>
+                <StackPanel Grid.Column="3">
+                    <TextBlock Style="{StaticResource Secondary}" Text="Needing attention" />
+                    <TextBlock Style="{StaticResource PageTitle}" AutomationProperties.HeadingLevel="None" Text="{Binding AttentionCount}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <TextBlock Style="{StaticResource Secondary}" Margin="0,24,0,0"
+                   Text="Scan now asks the update service this PC is set up to use, normally Windows Update, and compares your drivers with Microsoft's Update Catalog. Neither carries every maker's drivers. Only model IDs are sent, never serial numbers." />
+    </StackPanel>
+    </Grid>
+</Page>
