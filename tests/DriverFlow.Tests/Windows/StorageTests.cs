@@ -59,13 +59,21 @@ public sealed class StorageTests : IDisposable
 
     private bool OnDisk(string text) => Directory.GetFiles(Path.GetDirectoryName(File_)!).Any(f =>
     {
-        using var stream = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        // Another test may close all database connections at any moment, and SQLite then removes its side files.
+        if (OpenOrNull(f) is not { } opened) return false;
+        using var stream = opened;
         var bytes = new byte[stream.Length];
         // The shared-memory file has locked regions, and it never holds content.
         if (f.EndsWith("-shm", StringComparison.Ordinal)) return false;
         stream.ReadExactly(bytes);
         return bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(text)) >= 0;
     });
+
+    private static FileStream? OpenOrNull(string file)
+    {
+        try { return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }
+        catch (FileNotFoundException) { return null; }
+    }
 
     [Fact]
     public async Task Parallel_writes_are_all_kept()

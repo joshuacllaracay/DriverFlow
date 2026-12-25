@@ -1,9 +1,9 @@
 # DriverFlow development status
 
-Last updated 2026-12-26. Version 0.2.2.
+Last updated 2026-12-26. Version 0.2.3.
 
-The user installed DriverFlow on this PC on 2026-12-25 and has updated three real driver packages with it, two of them from
-Microsoft's Update Catalog. A session cancelled before installing also ran for real. **Restoring a backup, failed installs,
+The user installed DriverFlow on this PC on 2026-12-25 and has updated five real driver packages with it, four of them from
+Microsoft's Update Catalog. Three others failed to download with 0.2.2, see below. A session cancelled before installing also ran for real. **Restoring a backup, failed installs,
 and uninstalling have not run for real yet.**
 
 ## State of each milestone
@@ -23,7 +23,7 @@ and uninstalling have not run for real yet.**
 | Interface | Done | Real window off screen: every page, light and dark, 100%, 125%, 150% |
 | History, settings, report | Done | Tests with temporary files |
 | Release folder and portable ZIP | Built | Both were started and measured on this PC |
-| Installer | Built | 0.2.2 compiled with Inno Setup 6.7.4. The user installed 0.1.0 (504 files, all owned by administrators), then 0.2.0 and 0.2.1 over it. **Uninstalling has never run.** |
+| Installer | Built | 0.2.3 compiled with Inno Setup 6.7.4. The user installed 0.1.0 (504 files, all owned by administrators), then 0.2.0, 0.2.1 and 0.2.2 over it. **Uninstalling has never run.** |
 | Code signing | Guide only | Nothing is signed |
 
 ## Microsoft Update Catalog
@@ -91,11 +91,11 @@ This was one small extension package. Larger drivers, network and display driver
 powershell -ExecutionPolicy Bypass -File build\test.ps1
 ```
 
-Last full run: 317 passed, 0 failed, 0 skipped (2026-12-26, Release). The build has no warnings, and warnings count as errors.
+Last full run: 324 passed, 0 failed, 0 skipped (2026-12-26, Release). The build has no warnings, and warnings count as errors.
 
-- `tests/DriverFlow.Tests` (265): planner, matching, driver age, catalog, scan, install sequence, messages, backup rules, storage, report,
+- `tests/DriverFlow.Tests` (271): planner, matching, driver age, catalog, scan, install sequence, messages, backup rules, storage, report,
   view models, the real window, this PC's device list and packages, and the Windows Update interface layout.
-- `tests/DriverFlow.Helper.Tests` (52): both ends of the helper conversation, start arguments, folder protection, backup
+- `tests/DriverFlow.Helper.Tests` (53): both ends of the helper conversation, start arguments, folder protection, backup
   and restore, the catalog install route, and the approval window. It is a separate project because WPF allows one application per process.
 
 ## Measurements
@@ -130,8 +130,14 @@ The time of an online search has not been measured.
 
 - **"A restore point could not be created" was wrong.** Windows had created it (System Restore event 8194), but its list of
   points shows a new one only later, and the app compared that list. It now uses `SRSetRestorePoint`, which returns the
-  number of the point. A point that Windows reuses also counts, so the question appears only for a real failure. **The new
-  call has not run for real yet**, because it needs administrator rights.
+  number of the point. A point that Windows reuses also counts, so the question appears only for a real failure. The new call
+  ran for real with 0.2.2 on 2026-12-26 and the updates went on to install.
+
+- **Downloads failed and were called "Cancelled".** Microsoft's download server has an IPv6 and an IPv4 address. From the
+  user's network the IPv6 one did not answer, and .NET waited for it until the 15 second limit. It reports that limit as a
+  cancellation, so the app showed the wrong word and no reason. `FastConnect.cs` now tries the other address after 0.4
+  seconds, downloads are tried four times, and only the person's own cancel is called cancelled.
+- **No report at the end.** A summary now lists every package with its result and the reason.
 
 ## Known gaps
 
@@ -177,7 +183,7 @@ The time of an online search has not been measured.
 
 ## Next steps
 
-1. Update another package with 0.2.2 and check that no restore point question appears.
+1. Update the three Intel packages that failed (Management Engine Interface, its WMI provider, Optane component) with 0.2.3.
 2. Confirm add-on packages after an install by reading `DEVPKEY_Device_ExtendedConfigurationIds`.
 3. Work through the rest of `docs/VM-TEST-PLAN.md` in a disposable VM, above all restore, cancel, restart and uninstall.
 4. Choose a license and sign the files before giving DriverFlow to other people.

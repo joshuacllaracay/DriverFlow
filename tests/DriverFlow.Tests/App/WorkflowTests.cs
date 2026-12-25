@@ -291,6 +291,66 @@ public class WorkflowTests
     }
 
     [Fact]
+    public async Task The_summary_names_every_package_with_its_reason_and_puts_problems_first()
+    {
+        var rig = await Scanned();
+        rig.Pc.Install = (r, _) =>
+        {
+            rig.Pc.Devices[1] = rig.Pc.Devices[1] with { DriverVersion = "2.0.0.0" };
+            return new()
+            {
+                End = SessionEnd.Completed,
+                Packages = [new(B, "b", PackageState.RestartRequired), new(A, "a", PackageState.Failed, unchecked((int)0x80240022), "The server could not be reached."), new(C, "c", PackageState.Skipped, null, "Windows kept the current driver.")],
+            };
+        };
+        foreach (var id in new[] { A, B, C }) rig.Row(id).IsChecked = true;
+        await rig.Results.UpdateSelectedCommand.ExecuteAsync(null);
+        var summary = Assert.Single(rig.Pc.Summaries);
+        Assert.Equal(("1 of 3 updates were installed", true, true), (summary.Heading, summary.CanRetry, summary.NeedsRestart));
+        Assert.Equal([("Device A", "Failed"), ("Device B", "Installed, restart to finish"), ("Device C", "Not needed")], summary.Lines.Select(l => (l.Device, l.Result)));
+        Assert.Equal("The server could not be reached. Code 0x80240022. The current driver stays in use.", summary.Lines[0].Detail);
+        Assert.Equal("Version 1.0.0.0 was replaced by 2.0.0.0.", summary.Lines[1].Detail);
+        Assert.Equal("Windows kept the current driver.", summary.Lines[2].Detail);
+        Assert.False(rig.Session.IsBusy);
+    }
+
+    [Fact]
+    public async Task Try_again_in_the_summary_confirms_and_sends_only_the_failed_ones()
+    {
+        var rig = await Scanned();
+        rig.Pc.Install = (r, _) => new() { End = SessionEnd.Completed, Packages = [.. r.Packages.Select(p => new PackageOutcome(p, "t", p == A && rig.Pc.Requests.Count == 1 ? PackageState.Failed : PackageState.Succeeded))] };
+        rig.Pc.AfterSummary = s => s.CanRetry ? SummaryAction.Retry : SummaryAction.Close;
+        await rig.Results.UpdateAllCommand.ExecuteAsync(null);
+        Assert.Equal([2, 1], rig.Pc.Requests.Select(r => r.Packages.Count));
+        Assert.Equal([A], rig.Pc.Requests[1].Packages);
+        Assert.Equal(["1 of 2 updates were installed", "The update was installed"], rig.Pc.Summaries.Select(s => s.Heading));
+        Assert.Equal(2, rig.Pc.Plans.Count);
+    }
+
+    [Fact]
+    public async Task Restart_in_the_summary_still_asks_first_and_saying_no_shows_no_summary()
+    {
+        var rig = await Scanned();
+        rig.Pc.Install = (r, _) => new() { End = SessionEnd.Completed, Packages = [new(r.Packages[0], "t", PackageState.RestartRequired)] };
+        rig.Pc.AfterSummary = _ => SummaryAction.Restart;
+        rig.Pc.Agree = false;
+        await rig.Results.UpdateRowCommand.ExecuteAsync(rig.Row(A));
+        Assert.Equal((0, 1), (rig.Pc.Restarts, rig.Pc.Messages.Count));
+        rig.Pc.Summaries.Clear();
+        foreach (var end in new[] { SessionEnd.ElevationDeclined, SessionEnd.ApprovalDeclined })
+        {
+            rig.Pc.Install = (_, _) => InstallOutcome.Ended(end);
+            await rig.Results.UpdateRowCommand.ExecuteAsync(rig.Row(B));
+        }
+
+        Assert.Empty(rig.Pc.Summaries);
+        rig.Pc.AfterSummary = _ => SummaryAction.Close;
+        rig.Pc.Install = (_, _) => InstallOutcome.Ended(SessionEnd.Blocked, "Windows needs a restart first.");
+        await rig.Results.UpdateRowCommand.ExecuteAsync(rig.Row(B));
+        Assert.Equal(("No update was installed", "Windows needs a restart first.", true), (rig.Pc.Summaries[0].Heading, rig.Pc.Summaries[0].Message, rig.Pc.Summaries[0].CanRetry));
+    }
+
+    [Fact]
     public async Task Downloads_show_percent_size_and_position()
     {
         var rig = await Scanned(pc => pc.Search = pc.Search with

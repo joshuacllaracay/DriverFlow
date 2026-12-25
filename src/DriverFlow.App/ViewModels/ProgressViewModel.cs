@@ -153,7 +153,7 @@ public sealed partial class ProgressViewModel(IDialogs dialogs, IShellServices s
             if (outcome.End == SessionEnd.HelperLost) item.Note = "The result is unknown. Scan again to see the current state.";
         }
 
-        HasFailures = outcome.Packages.Any(p => p.State is PackageState.Failed or PackageState.Cancelled);
+        HasFailures = Items.Any(i => i.State is PackageState.Failed or PackageState.Cancelled);
         NeedsRestart = outcome.RestartRequired;
         var ok = outcome.Packages.Count(p => p.WindowsReportedSuccess);
         Headline = outcome.End == SessionEnd.Completed

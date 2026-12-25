@@ -35,6 +35,21 @@ public sealed class Dialogs(Window owner, ContentDialogHost host) : IDialogs
         await dialog.ShowAsync();
     }
 
+    public async Task<SummaryAction> ShowSummaryAsync(UpdateSummary summary)
+    {
+        var dialog = Create(summary.Heading, new SummaryView(summary));
+        // An empty text hides a button.
+        if (summary.CanRetry) dialog.PrimaryButtonText = "Try again";
+        if (summary.NeedsRestart) dialog.SecondaryButtonText = "Restart now";
+        dialog.CloseButtonText = summary.NeedsRestart ? "Restart later" : "Close";
+        return await dialog.ShowAsync() switch
+        {
+            ContentDialogResult.Primary => SummaryAction.Retry,
+            ContentDialogResult.Secondary => SummaryAction.Restart,
+            _ => SummaryAction.Close,
+        };
+    }
+
     public string? AskSaveFile(string suggestedName)
     {
         var dialog = new SaveFileDialog { FileName = suggestedName, DefaultExt = ".txt", Filter = "Text file (*.txt)|*.txt" };

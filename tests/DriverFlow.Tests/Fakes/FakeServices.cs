@@ -80,6 +80,9 @@ internal sealed class FakePc : IDeviceInventory, IDriverOfferSource, IPrivileged
 
     public Task<PlanDecision?> ConfirmPlanAsync(SelectionPlan plan, PlanDecision defaults) { Plans.Add(plan); return Task.FromResult(plan.CanProceed ? Decide(plan) : null); }
     public Task<bool> ConfirmAsync(string title, string message, string action) { Messages.Add((title, message)); return Task.FromResult(Agree); }
+    public List<UpdateSummary> Summaries = [];
+    public Func<UpdateSummary, SummaryAction> AfterSummary = _ => SummaryAction.Close;
+    public Task<SummaryAction> ShowSummaryAsync(UpdateSummary summary) { Summaries.Add(summary); return Task.FromResult(AfterSummary(summary)); }
     public Task ShowAsync(string title, string message) { Messages.Add((title, message)); return Task.CompletedTask; }
     public string? AskSaveFile(string suggestedName) => null;
     public string? AskFolder(string title) => null;

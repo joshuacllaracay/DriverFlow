@@ -18,6 +18,7 @@ public sealed class CatalogInstallTests : IDisposable, ICatalogDownloads, IDevic
     private readonly List<string> _added = [];
     private List<CatalogFile> _files = [new(new Uri("https://a.windowsupdate.com/x.cab"), new byte[32])];
     private string _infClass = "Net", _version = "2.0.0.0", _arch = "AMD64";
+    private Exception? _broken;
     private bool _checksum = true, _signed = true, _matches = true, _reachable = true;
     private int _addCode, _expandCode;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -30,7 +31,7 @@ public sealed class CatalogInstallTests : IDisposable, ICatalogDownloads, IDevic
     Task<CatalogDetails> ICatalogClient.GetDetailsAsync(Guid id, CancellationToken t) => !_reachable ? throw new HttpRequestException()
         : Task.FromResult(new CatalogDetails { Id = id, Title = "Contoso Net Driver Update (3.0.0.0)", Version = "3.0.0.0", Date = new(2026, 1, 1), Architecture = _arch, HardwareIds = [@"PCI\VEN_AAAA&DEV_1234"] });
     Task<IReadOnlyList<CatalogFile>> ICatalogDownloads.GetFilesAsync(Guid id, CancellationToken t) => Task.FromResult<IReadOnlyList<CatalogFile>>(_files);
-    async Task<bool> ICatalogDownloads.DownloadAsync(CatalogFile f, Stream to, Action<StepProgress> p, CancellationToken t) { await to.WriteAsync(new byte[10], t); p(new(100, 10, 10)); return _checksum; }
+    async Task<bool> ICatalogDownloads.DownloadAsync(CatalogFile f, Stream to, Action<StepProgress> p, CancellationToken t) { if (_broken is not null) throw _broken; await to.WriteAsync(new byte[10], t); p(new(100, 10, 10)); return _checksum; }
     Task<InventoryResult> IDeviceInventory.ReadAsync(CancellationToken t) => Task.FromResult(new InventoryResult([new()
     {
         InstanceId = @"PCI\X\1", Name = "Card", HardwareIds = [@"PCI\VEN_AAAA&DEV_1234"], MatchingDeviceId = @"PCI\VEN_AAAA&DEV_1234", ClassName = "Net",
@@ -85,6 +86,18 @@ public sealed class CatalogInstallTests : IDisposable, ICatalogDownloads, IDevic
         var result = await Run();
         Assert.False(result.Succeeded || result.NotNeeded);
         Assert.Contains(message, result.Message);
+        Assert.Empty(_added);
+    }
+
+    [Fact]
+    public async Task A_download_that_does_not_work_says_why()
+    {
+        _broken = new HttpRequestException();
+        Assert.Contains("could not be reached", (await Run()).Message);
+        _broken = new CatalogBusyException();
+        Assert.Contains("busy", (await Run()).Message);
+        _broken = new IOException();
+        Assert.Contains("could not be saved", (await Run()).Message);
         Assert.Empty(_added);
     }
 

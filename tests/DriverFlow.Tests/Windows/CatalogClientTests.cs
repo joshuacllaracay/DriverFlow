@@ -87,6 +87,65 @@ public class CatalogClientTests
     }
 
     [Fact]
+    public async Task A_download_starts_over_after_a_lost_connection_a_time_limit_or_a_short_answer()
+    {
+        byte[] body = [1, 2, 3, 4];
+        var call = 0;
+        var site = new Answers(_ => ++call switch
+        {
+            1 => throw new TaskCanceledException("time limit"),
+            2 => throw new HttpRequestException("lost"),
+            3 => Short(),
+            _ => Ok(body),
+        });
+        static HttpResponseMessage Short() { var answer = Ok([1, 2]); answer.Content.Headers.ContentLength = 4; return answer; }
+        using var client = new CatalogClient(site, (_, _) => Task.CompletedTask);
+        var file = new DriverFlow.Core.Catalog.CatalogFile(new("https://a.windowsupdate.com/x.cab"), SHA256.HashData(body));
+        var saved = new MemoryStream();
+        Assert.True(await client.DownloadAsync(file, saved, _ => { }, Ct));
+        Assert.Equal(body, saved.ToArray());
+        call = -10;
+        var never = new Answers(_ => throw new TaskCanceledException("time limit"));
+        using var offline = new CatalogClient(never, (_, _) => Task.CompletedTask);
+        await Assert.ThrowsAsync<HttpRequestException>(() => offline.DownloadAsync(file, new MemoryStream(), _ => { }, Ct));
+        Assert.Equal(4, never.Asked.Count);
+        using var stopped = new CancellationTokenSource();
+        await stopped.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => offline.DownloadAsync(file, new MemoryStream(), _ => { }, stopped.Token));
+    }
+
+    private sealed class Line(IPAddress address) : IDisposable
+    {
+        public IPAddress Address => address;
+        public bool Closed;
+        public void Dispose() => Closed = true;
+    }
+
+    [Fact]
+    public async Task A_silent_address_does_not_hold_up_the_one_that_answers()
+    {
+        var six = IPAddress.Parse("2001:db8::1");
+        var four = IPAddress.Parse("192.0.2.1");
+        var silentStopped = false;
+        var clock = Stopwatch.StartNew();
+        using var line = await FastConnect.RaceAsync([six, four], async (address, token) =>
+        {
+            if (address.Equals(four)) return new Line(address);
+            try { await Task.Delay(Timeout.Infinite, token); }
+            finally { silentStopped = true; }
+            return new Line(address);
+        }, TimeSpan.FromMilliseconds(50), Ct);
+        Assert.Equal(four, line.Address);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5));
+        await Task.Delay(50, Ct);
+        Assert.True(silentStopped);
+        Assert.Equal([six, four, IPAddress.IPv6Loopback], FastConnect.Alternate([six, IPAddress.IPv6Loopback, four]));
+        // Refused at once: no waiting. All refused: the reason comes back.
+        using var second = await FastConnect.RaceAsync([six, four], (address, _) => address.Equals(six) ? Task.FromException<Line>(new IOException()) : Task.FromResult(new Line(address)), TimeSpan.FromSeconds(30), Ct);
+        await Assert.ThrowsAsync<IOException>(() => FastConnect.RaceAsync<Line>([six, four], (_, _) => Task.FromException<Line>(new IOException()), TimeSpan.FromSeconds(30), Ct));
+    }
+
+    [Fact]
     public async Task Lookups_slow_down_once_the_site_was_busy()
     {
         var call = 0;

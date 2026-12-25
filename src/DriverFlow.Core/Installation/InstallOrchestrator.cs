@@ -124,7 +124,7 @@ public sealed class InstallOrchestrator(
 
             progress.Package(new(package.Identity, PackageState.Downloading));
             var result = await GuardedAsync(() => gateway.DownloadAsync(package.Identity,
-                p => progress.Package(PackageProgress.Of(package.Identity, PackageState.Downloading, p)), token)).ConfigureAwait(false);
+                p => progress.Package(PackageProgress.Of(package.Identity, PackageState.Downloading, p)), token), token).ConfigureAwait(false);
             if (result is null) Record(package, PackageState.Cancelled);
             else if (!result.Succeeded) RecordFailure(package, result);
             else
@@ -150,7 +150,7 @@ public sealed class InstallOrchestrator(
 
             progress.Package(new(package.Identity, PackageState.Installing));
             var result = await GuardedAsync(() => gateway.InstallAsync(package.Identity,
-                p => progress.Package(PackageProgress.Of(package.Identity, PackageState.Installing, p)))).ConfigureAwait(false);
+                p => progress.Package(PackageProgress.Of(package.Identity, PackageState.Installing, p))), token).ConfigureAwait(false);
             if (result is null) Record(package, PackageState.Cancelled);
             else if (!result.Succeeded) RecordFailure(package, result);
             else Record(package, result.RestartRequired ? PackageState.RestartRequired : PackageState.Succeeded, result.HResult);
@@ -158,15 +158,20 @@ public sealed class InstallOrchestrator(
     }
 
     // One package's failure is recorded against that package and never ends the batch.
-    private static async Task<OperationResult?> GuardedAsync(Func<Task<OperationResult>> operation)
+    private static async Task<OperationResult?> GuardedAsync(Func<Task<OperationResult>> operation, CancellationToken token)
     {
         try
         {
             return await operation().ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             return null;
+        }
+        catch (OperationCanceledException)
+        {
+            // A time limit, not a decision by the person. Calling it cancelled would hide the failure.
+            return new OperationResult(false, Message: "It took too long to get an answer, so this one was stopped. Try it again.");
         }
         catch (Exception ex)
         {

@@ -7,7 +7,7 @@
     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <Version>0.2.2</Version>
+    <Version>0.2.3</Version>
     <Company>DriverFlow</Company>
     <Product>DriverFlow</Product>
     <Copyright>DriverFlow contributors</Copyright>

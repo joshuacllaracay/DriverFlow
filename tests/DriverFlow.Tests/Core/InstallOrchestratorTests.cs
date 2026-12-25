@@ -199,6 +199,17 @@ public class InstallOrchestratorTests
     }
 
     [Fact]
+    public async Task A_time_limit_is_a_failure_and_not_a_cancellation()
+    {
+        var rig = new Rig();
+        rig.Offer(Make.Offer(1, "A"));
+        rig.OnStep = step => { if (step.StartsWith("download", StringComparison.Ordinal)) throw new TaskCanceledException(); };
+        var outcome = await rig.Run(P1);
+        Assert.Equal((SessionEnd.Completed, PackageState.Failed), (outcome.End, outcome.Packages[0].State));
+        Assert.Contains("too long", outcome.Packages[0].Message);
+    }
+
+    [Fact]
     public async Task A_reused_restore_point_is_mentioned_afterwards_and_never_asked_about()
     {
         var rig = new Rig { Restore = new(true, Note: "Windows reused the restore point.") };

@@ -33,6 +33,9 @@ public sealed class CatalogClient : ICatalogDownloads, IDisposable
     private static readonly TimeSpan SlowestGap = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan[] BusyPauses = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30)];
 
+    private static readonly TimeSpan[] DownloadPauses = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)];
+    private static readonly TimeSpan LongestSilence = TimeSpan.FromSeconds(30);
+
     // Without a single answer for this long the rest is left for the next scan.
     private static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(60);
     private static readonly string[] DownloadHosts = [".windowsupdate.com", ".update.microsoft.com", ".delivery.mp.microsoft.com"];
@@ -54,6 +57,7 @@ public sealed class CatalogClient : ICatalogDownloads, IDisposable
         MaxConnectionsPerServer = 4,
         UseCookies = false,
         ConnectTimeout = TimeSpan.FromSeconds(15),
+        ConnectCallback = (context, token) => FastConnect.OpenAsync(context.DnsEndPoint, token),
     }, cache: cache) { }
 
     internal CatalogClient(HttpMessageHandler handler, Func<TimeSpan, CancellationToken, Task>? wait = null, ICatalogCache? cache = null, TimeProvider? time = null)
@@ -74,30 +78,52 @@ public sealed class CatalogClient : ICatalogDownloads, IDisposable
     public async Task<CatalogDetails> GetDetailsAsync(Guid id, CancellationToken token) =>
         await PageAsync($"ScopedViewInline.aspx?updateid={id:D}", page => CatalogPage.ParseDetails(id, page), KeepDetails, token).ConfigureAwait(false);
 
-    public async Task<IReadOnlyList<CatalogFile>> GetFilesAsync(Guid id, CancellationToken token)
+    public Task<IReadOnlyList<CatalogFile>> GetFilesAsync(Guid id, CancellationToken token) => AskAsync(async () =>
     {
         using var form = new FormUrlEncodedContent([new("updateIDs", $$"""[{"size":0,"languages":"","uidInfo":"{{id:D}}","updateID":"{{id:D}}"}]""")]);
         using var response = await _http.PostAsync(new Uri("DownloadDialog.aspx", UriKind.Relative), form, token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        return CatalogPage.ParseDownload(await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
-    }
+        var page = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+        return page.Contains("downloadInformation[0]", StringComparison.Ordinal) ? CatalogPage.ParseDownload(page) : throw new CatalogBusyException();
+    }, token);
 
     public async Task<bool> DownloadAsync(CatalogFile file, Stream destination, Action<StepProgress> progress, CancellationToken token)
     {
         if (!IsMicrosoftDownload(file.Url)) return false;
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await DownloadOnceAsync(file, destination, progress, token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested && IsConnectionProblem(ex))
+            {
+                if (attempt == DownloadPauses.Length) throw new HttpRequestException("The download server did not answer.", ex);
+                await _wait(DownloadPauses[attempt], token).ConfigureAwait(false);
+                destination.SetLength(0);
+            }
+        }
+    }
+
+    private async Task<bool> DownloadOnceAsync(CatalogFile file, Stream destination, Action<StepProgress> progress, CancellationToken token)
+    {
+        // Large drivers take long, so there is a limit on silence and none on the whole download.
+        using var silence = CancellationTokenSource.CreateLinkedTokenSource(token);
+        silence.CancelAfter(LongestSilence);
         using var request = new HttpRequestMessage(HttpMethod.Get, file.Url);
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, silence.Token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         var total = response.Content.Headers.ContentLength;
-        await using var source = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        await using var source = await response.Content.ReadAsStreamAsync(silence.Token).ConfigureAwait(false);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[128 * 1024];
         long done = 0, shown = 0;
         int read;
         void Show() => progress(new(total > 0 ? (int)(done * 100 / total) : null, done, total));
         Show();
-        while ((read = await source.ReadAsync(buffer, token).ConfigureAwait(false)) > 0)
+        while ((read = await source.ReadAsync(buffer, silence.Token).ConfigureAwait(false)) > 0)
         {
+            silence.CancelAfter(LongestSilence);
             if ((done += read) > MaxDownload) return false;
             hash.AppendData(buffer, 0, read);
             await destination.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
@@ -109,8 +135,13 @@ public sealed class CatalogClient : ICatalogDownloads, IDisposable
 
         Show();
         await destination.FlushAsync(token).ConfigureAwait(false);
+        // A connection that ends early leaves a short file. That is worth another try, unlike a wrong checksum.
+        if (total is { } expected && done < expected) throw new HttpIOException(HttpRequestError.ResponseEnded);
         return CryptographicOperations.FixedTimeEquals(hash.GetHashAndReset(), file.Sha256);
     }
+
+    // .NET reports its own time limits as a cancellation. The person cancelled only when the token says so.
+    private static bool IsConnectionProblem(Exception ex) => ex is HttpRequestException or HttpIOException or OperationCanceledException or System.Net.Sockets.SocketException;
 
     internal static bool IsMicrosoftDownload(Uri url) =>
         url is { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true, UserInfo: "" }
@@ -119,14 +150,21 @@ public sealed class CatalogClient : ICatalogDownloads, IDisposable
     private async Task<T> PageAsync<T>(string address, Func<string, T> read, TimeSpan keep, CancellationToken token) where T : class
     {
         if (_cache?.Get<T>(address, keep) is { } kept) return kept;
+        var answer = await AskAsync(async () => read(await _http.GetStringAsync(new Uri(address, UriKind.Relative), token).ConfigureAwait(false)), token).ConfigureAwait(false);
+        _cache?.Put(address, answer);
+        return answer;
+    }
+
+    /// <summary>Waits for a turn, asks, and asks again when the site is busy or the connection failed.</summary>
+    private async Task<T> AskAsync<T>(Func<Task<T>> ask, CancellationToken token)
+    {
         for (var attempt = 0; ; attempt++)
         {
             await TakeTurnAsync(token).ConfigureAwait(false);
             try
             {
-                var answer = read(await _http.GetStringAsync(new Uri(address, UriKind.Relative), token).ConfigureAwait(false));
+                var answer = await ask().ConfigureAwait(false);
                 lock (_gate) _busySince = null;
-                _cache?.Put(address, answer);
                 return answer;
             }
             catch (Exception ex) when (attempt < BusyPauses.Length && IsBusy(ex))
@@ -139,10 +177,10 @@ public sealed class CatalogClient : ICatalogDownloads, IDisposable
                     _nextTurn = Later(_nextTurn, Now + BusyPauses[attempt]);
                 }
             }
-            catch (Exception ex) when (attempt == 0 && !token.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException)
+            catch (Exception ex) when (!token.IsCancellationRequested && !IsBusy(ex) && IsConnectionProblem(ex))
             {
                 // A lost connection gets one more try. Waiting longer would only hide that the PC is offline.
-                token.ThrowIfCancellationRequested();
+                if (attempt > 0) throw new HttpRequestException("The catalog did not answer.", ex);
                 lock (_gate) _nextTurn = Later(_nextTurn, Now + TimeSpan.FromSeconds(2));
             }
         }

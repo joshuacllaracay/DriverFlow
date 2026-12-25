@@ -232,6 +232,26 @@ public class InterfaceTests
         Find<Wpf.Ui.Controls.ContentDialog>(content).Single().Hide(Wpf.Ui.Controls.ContentDialogResult.None);
         Assert.Null(await dialog);
 
+        var offers = root.Session.Snapshot!.Offers.Where(o => o.IsSelectable).Take(4).ToList();
+        var report = UpdateSummary.From(new()
+        {
+            End = SessionEnd.Completed,
+            Packages =
+            [
+                new(offers[0].Identity, "", PackageState.Succeeded), new(offers[1].Identity, "", PackageState.RestartRequired),
+                new(offers[2].Identity, "", PackageState.Failed, null, "Microsoft's download server could not be reached, also after several tries. Check your internet connection, then try again."),
+                new(offers[3].Identity, "", PackageState.Skipped, null, "Windows kept the current driver because it ranks higher for this device."),
+            ],
+        }, [new(offers[0].Identity, VerificationState.DriverChanged, "24.0.2.1", "24.40.0.4"), new(offers[1].Identity, VerificationState.DriverChanged, "5.1.36.5", "5.1.36.15")], offers);
+        var ending = window.CreateDialogs().ShowSummaryAsync(report);
+        await Settle();
+        await Task.Delay(300);
+        Save(content, "summary-light", 1);
+        Assert.Single(Find<SummaryView>(content));
+        Assert.Equal(["Try again", "Restart now", "Restart later"], Find<Button>(content).Where(b => b.IsVisible && b.Content is "Try again" or "Restart now" or "Restart later").Select(b => (string)b.Content));
+        Find<Wpf.Ui.Controls.ContentDialog>(content).Single().Hide(Wpf.Ui.Controls.ContentDialogResult.None);
+        Assert.Equal(SummaryAction.Close, await ending);
+
         // 150% on a 1280 x 800 logical desktop leaves this much room.
         window.Go(AppPage.Results);
         foreach (var (scale, width, height) in new[] { (1.25, 900.0, 620.0), (1.5, 720.0, 500.0) })

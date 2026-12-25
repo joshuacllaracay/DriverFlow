@@ -22,6 +22,7 @@ public sealed class UpdateWorkflow(AppSession session, IPrivilegedWorker worker,
         }
 
         var packages = plan.Packages.Select(p => p.Match).ToList();
+        UpdateSummary? summary = null;
         session.IsWorking = true;
         try
         {
@@ -40,11 +41,20 @@ public sealed class UpdateWorkflow(AppSession session, IPrivilegedWorker worker,
             var verified = outcome.Packages.Any(p => p.WindowsReportedSuccess) || outcome.End == SessionEnd.HelperLost
                 ? await session.VerifyAsync(outcome, packages) : [];
             progress.Finish(outcome, verified);
+            // Saying no to Windows or to the final list needs no report. Everything else does.
+            if (outcome.End is not (SessionEnd.ElevationDeclined or SessionEnd.ApprovalDeclined)) summary = UpdateSummary.From(outcome, verified, packages);
             await RecordAsync(outcome, verified);
         }
         finally
         {
             session.IsWorking = false;
+        }
+
+        if (summary is null) return;
+        switch (await dialogs.ShowSummaryAsync(summary))
+        {
+            case SummaryAction.Retry: await progress.RetryFailedCommand.ExecuteAsync(null); break;
+            case SummaryAction.Restart: await progress.RestartNowCommand.ExecuteAsync(null); break;
         }
     }
 

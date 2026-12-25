@@ -28,6 +28,9 @@ public interface IDialogs
     Task<PlanDecision?> ConfirmPlanAsync(SelectionPlan plan, PlanDecision defaults);
     Task<bool> ConfirmAsync(string title, string message, string action);
     Task ShowAsync(string title, string message);
+
+    /// <summary>Tells what became of each package after updating.</summary>
+    Task<SummaryAction> ShowSummaryAsync(UpdateSummary summary);
     string? AskSaveFile(string suggestedName);
     string? AskFolder(string title);
     void CopyText(string text);

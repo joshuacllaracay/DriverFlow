@@ -45,6 +45,26 @@ public sealed class CatalogPackageGateway(ICatalogDownloads catalog, IDeviceInve
 
     public async Task<OperationResult> DownloadAsync(PackageIdentity identity, Action<StepProgress> progress, CancellationToken token)
     {
+        try
+        {
+            return await FetchAsync(identity, progress, token).ConfigureAwait(false);
+        }
+        catch (CatalogBusyException)
+        {
+            return Failed("Microsoft's Update Catalog is busy. Try this one again in 5 to 10 minutes.");
+        }
+        catch (HttpRequestException)
+        {
+            return Failed("Microsoft's download server could not be reached, also after several tries. Check your internet connection, then try again.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Failed($"The download could not be saved on this PC (0x{ex.HResult:X8}).");
+        }
+    }
+
+    private async Task<OperationResult> FetchAsync(PackageIdentity identity, Action<StepProgress> progress, CancellationToken token)
+    {
         _ = _offers[identity];
         var files = await catalog.GetFilesAsync(identity.UpdateId, token).ConfigureAwait(false);
         if (files is not [{ Url: var url } file] || !url.AbsolutePath.EndsWith(".cab", StringComparison.OrdinalIgnoreCase))
