@@ -87,4 +87,6 @@ its own yet. Choose them before you give it to others.
 2. Update the SDK and packages, then restore, build and test.
 3. Run `build\publish.ps1` with signing on.
 4. Go through [VM-TEST-PLAN.md](VM-TEST-PLAN.md) with the new installer.
-5. Publish the checksums next to the files.
+5. Create a GitHub release with the tag `v<version>`. Attach the installer under the name `DriverFlow-setup.exe`, without a
+   version, because the download link in `README.md` always points to that name in the latest release. Attach
+   `SHA256SUMS.txt` with the same name in it.
